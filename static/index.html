@@ -620,11 +620,37 @@
     <span>© 2026 torque</span>
   </footer>
 
-  <script>
+<script>
     function loadSample(text) {
       const box = document.getElementById("notes");
       box.value = text;
       box.focus();
+    }
+
+    function escapeHtml(text) {
+      return text
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function formatSummary(rawText) {
+      // 1. Escape raw HTML first to prevent XSS
+      let safe = escapeHtml(rawText);
+
+      // 2. Strip Markdown heading hashes (e.g., "### Summary" -> "Summary")
+      safe = safe.replace(/^#{1,6}\s+/gm, "");
+
+      // 3. Convert Markdown list markers (* or -) into clean bullets before italic parsing
+      safe = safe.replace(/^\s*[\*\-]\s+/gm, "• ");
+
+      // 4. Render **bold** and *italic* formatting (newlines handled by CSS white-space: pre-wrap)
+      safe = safe.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      safe = safe.replace(/\*(.+?)\*/g, "<em>$1</em>");
+
+      return safe;
     }
 
     document.getElementById("notes").addEventListener("keydown", function (event) {
@@ -634,6 +660,7 @@
     });
 
     async function copySummary() {
+      // .textContent automatically strips <strong>/<em> tags so copied text has zero asterisks
       const text = document.getElementById("explanationBox").textContent;
       const btn = document.getElementById("copyBtn");
       if (!text) return;
@@ -688,7 +715,7 @@
         }
 
         document.getElementById("totalBox").textContent = `$${data.quote.total.toFixed(2)}`;
-        document.getElementById("explanationBox").textContent = data.explanation;
+        document.getElementById("explanationBox").innerHTML = formatSummary(data.explanation);
         document.getElementById("fallbackBadge").textContent = data.used_fallback
           ? "FALLBACK TEMPLATE · 100% DETERMINISTIC"
           : "REGEX VERIFIED · ALL $ MATCH LEDGER";
